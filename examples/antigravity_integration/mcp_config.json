@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "agentshield": {
+      "command": "uvicorn",
+      "args": ["agentshield.main:app", "--host", "127.0.0.1", "--port", "8340"],
+      "env": {
+        "AGENTSHIELD_POLICY_DIR": "./policies",
+        "OLLAMA_BASE_URL": "http://localhost:11434"
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+version: "3.8"
+
+services:
+  # AgentShield Core MCP Server
+  agentshield:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8340:8340"
+    environment:
+      - AGENTSHIELD_HOST=0.0.0.0
+      - AGENTSHIELD_PORT=8340
+      - LOG_LEVEL=info
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./policies:/app/policies
+      - ./logs:/app/logs
+
+  # Open Policy Agent (OPA) for Rego compliance
+  opa:
+    image: openpolicyagent/opa:latest
+    ports:
+      - "8181:8181"
+    command:
+      - "run"
+      - "--server"
+      - "--log-format=json"
