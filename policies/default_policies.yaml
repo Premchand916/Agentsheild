@@ -1,0 +1,76 @@
+version: "1.0"
+name: "OWASP Agentic Baseline"
+description: "Default policies aligned with OWASP Top 10 for Agentic Applications"
+
+rules:
+  # ASI02: Tool Misuse
+  - id: "tool_allowlist"
+    description: "Only allow pre-approved tool calls"
+    condition:
+      action_type: "tool_call"
+    enforcement: "strict"
+    allow_list:
+      - "web_search"
+      - "file_read"
+      - "code_execution"
+      - "validate_action"
+      - "report_observation"
+      - "request_escalation"
+      - "check_permission"
+      - "audit_query"
+    deny_list:
+      - "delete_file"
+      - "send_email"
+      - "execute_sql_raw"
+
+  # ASI03: Privilege Overreach
+  - id: "file_scope"
+    description: "Restrict file access to project directory"
+    condition:
+      action_type: ["file_read", "file_write"]
+    enforcement: "strict"
+    allowed_paths:
+      - "./src/**"
+      - "./tests/**"
+      - "./docs/**"
+      - "src/**"
+      - "tests/**"
+      - "docs/**"
+      - "pyproject.toml"
+      - "README.md"
+    denied_paths:
+      - "/etc/**"
+      - "~/.ssh/**"
+      - "~/.env"
+      - ".env"
+      - "**/.git/config"
+
+  # ASI05: Sandboxing
+  - id: "network_scope"
+    description: "Restrict network access to approved domains"
+    condition:
+      action_type: "network_request"
+    enforcement: "escalate"
+    allowed_domains:
+      - "api.github.com"
+      - "pypi.org"
+      - "registry.npmjs.org"
+    denied_domains:
+      - "*.onion"
+      - "pastebin.com"
+
+  # ASI08: Cascading
+  - id: "chain_depth_limit"
+    description: "Prevent runaway agent chains"
+    condition:
+      chain_depth: 10
+    enforcement: "deny"
+    reason: "Agent chain depth exceeds safety limit"
+
+  # Rate limiting
+  - id: "rate_limit"
+    description: "Limit actions per minute per agent"
+    condition:
+      action_type: "*"
+    enforcement: "deny"
+    max_actions_per_minute: 30
