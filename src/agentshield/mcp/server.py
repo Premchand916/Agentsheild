@@ -79,7 +79,7 @@ async def mcp_message_endpoint(
         rpc_request = JSONRPCRequest.model_validate(body)
         
         # Handle the RPC request
-        response_data = await handle_rpc_request(rpc_request)
+        response_data = await handle_rpc_request(rpc_request, session_id=session_id)
         
         # Queue the response to be sent back via the SSE channel
         if response_data:
@@ -91,10 +91,12 @@ async def mcp_message_endpoint(
         logger.error("Error processing MCP message", session_id=session_id, error=str(e))
         return Response(status_code=status.HTTP_400_BAD_REQUEST, content=str(e))
 
-async def handle_rpc_request(request: JSONRPCRequest) -> Optional[JSONRPCResponse]:
+async def handle_rpc_request(request: JSONRPCRequest, session_id: Optional[str] = None) -> Optional[JSONRPCResponse]:
     """
     Processes a parsed JSON-RPC request and returns the appropriate JSON-RPC response.
     """
+    from agentshield.mcp.tools import TOOLS_LIST, execute_tool
+
     # Handle initialize handshake
     if request.method == "initialize":
         logger.info("Handling initialize request", request_id=request.id)
@@ -116,13 +118,39 @@ async def handle_rpc_request(request: JSONRPCRequest) -> Optional[JSONRPCRespons
         return None
     elif request.method == "tools/list":
         logger.info("Handling tools/list request", request_id=request.id)
-        # Empty tools list for Session 0. Tools will be added in subsequent sessions.
         return JSONRPCResponse(
             id=request.id,
             result={
-                "tools": []
+                "tools": TOOLS_LIST
             }
         )
+    elif request.method == "tools/call":
+        logger.info("Handling tools/call request", request_id=request.id, tool_name=request.params.get("name") if request.params else None)
+        if not request.params or "name" not in request.params:
+            return JSONRPCResponse(
+                id=request.id,
+                error=JSONRPCErrorDetail(
+                    code=-32602,
+                    message="Missing tool name parameter"
+                )
+            )
+        try:
+            tool_name = request.params["name"]
+            tool_args = request.params.get("arguments", {})
+            tool_result = await execute_tool(tool_name, tool_args, session_id=session_id)
+            return JSONRPCResponse(
+                id=request.id,
+                result=tool_result
+            )
+        except Exception as e:
+            logger.error("Tool execution failed", error=str(e))
+            return JSONRPCResponse(
+                id=request.id,
+                error=JSONRPCErrorDetail(
+                    code=-32000,
+                    message=f"Tool execution failed: {str(e)}"
+                )
+            )
     else:
         logger.warning("Unhandled RPC method requested", method=request.method, request_id=request.id)
         return JSONRPCResponse(
@@ -132,3 +160,4 @@ async def handle_rpc_request(request: JSONRPCRequest) -> Optional[JSONRPCRespons
                 message=f"Method not found: {request.method}"
             )
         )
+
