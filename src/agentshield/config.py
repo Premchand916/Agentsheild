@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     GROQ_API_KEY: Optional[str] = None
     GEMINI_API_KEY: Optional[str] = None
 
+    OPA_ENABLED: bool = False
+    OPA_URL: str = "http://localhost:8181/v1/data/agentshield/tool_access"
+
     LANGFUSE_PUBLIC_KEY: Optional[str] = None
     LANGFUSE_SECRET_KEY: Optional[str] = None
     LANGFUSE_HOST: Optional[str] = None

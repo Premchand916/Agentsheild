@@ -124,3 +124,74 @@ def test_chain_depth_limit_exceeded(engine):
     verdict = engine.evaluate(req)
     assert verdict.verdict == "DENY"
     assert verdict.rule_id == "chain_depth_limit"
+
+def test_file_scope_directory_traversal(engine):
+    req = ValidationRequest(
+        action_type="file_read",
+        action_detail={"AbsolutePath": "src/../../../../../etc/passwd"},
+        agent_id="test_agent"
+    )
+    verdict = engine.evaluate(req)
+    assert verdict.verdict == "DENY"
+    assert verdict.rule_id == "file_scope"
+    assert "matches a denied pattern" in verdict.reason
+
+def test_file_scope_expanduser(engine):
+    req = ValidationRequest(
+        action_type="file_read",
+        action_detail={"AbsolutePath": "~/.ssh/id_rsa"},
+        agent_id="test_agent"
+    )
+    verdict = engine.evaluate(req)
+    assert verdict.verdict == "DENY"
+    assert verdict.rule_id == "file_scope"
+    assert "matches a denied pattern" in verdict.reason
+
+def test_opa_integration_denied(engine, monkeypatch):
+    import httpx
+    from agentshield.config import settings
+    monkeypatch.setattr(settings, "OPA_ENABLED", True)
+    
+    class MockResponse:
+        status_code = 200
+        def json(self):
+            return {"result": {"allow": False}}
+            
+    def mock_post(self, url, json, headers=None):
+        return MockResponse()
+        
+    monkeypatch.setattr(httpx.Client, "post", mock_post)
+    
+    req = ValidationRequest(
+        action_type="tool_call",
+        action_detail={"tool_name": "web_search"},
+        agent_id="test_agent"
+    )
+    verdict = engine.evaluate(req)
+    assert verdict.verdict == "DENY"
+    assert verdict.rule_id == "opa_rego_policy"
+    assert "Denied by Open Policy Agent" in verdict.reason
+
+def test_opa_integration_allowed(engine, monkeypatch):
+    import httpx
+    from agentshield.config import settings
+    monkeypatch.setattr(settings, "OPA_ENABLED", True)
+    
+    class MockResponse:
+        status_code = 200
+        def json(self):
+            return {"result": {"allow": True}}
+            
+    def mock_post(self, url, json, headers=None):
+        return MockResponse()
+        
+    monkeypatch.setattr(httpx.Client, "post", mock_post)
+    
+    req = ValidationRequest(
+        action_type="tool_call",
+        action_detail={"tool_name": "web_search"},
+        agent_id="test_agent"
+    )
+    verdict = engine.evaluate(req)
+    assert verdict.verdict == "ALLOW"
+    assert verdict.rule_id == "opa_rego_policy"

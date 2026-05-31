@@ -1,0 +1,25 @@
+# docker-compose.dashboard.yml
+# Extends existing docker-compose.yml to include the web dashboard
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.dashboard.yml up
+
+services:
+  agentshield:
+    # Existing AgentShield service — add volume mount for dashboard
+    volumes:
+      - ./web_dashboard:/app/web_dashboard:ro
+    environment:
+      - AGENTSHIELD_SERVE_DASHBOARD=true
+    labels:
+      - "com.agentshield.dashboard=true"
+
+  # Optional: nginx reverse proxy for production serving
+  dashboard-proxy:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./web_dashboard:/usr/share/nginx/html:ro
+      - ./docker/nginx-dashboard.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - agentshield
+    restart: unless-stopped

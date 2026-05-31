@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 import structlog
 from urllib.parse import urlparse
+import httpx
 from agentshield.config import settings
 from agentshield.agents.state import ValidationRequest, AgentVerdict
 
@@ -76,6 +77,28 @@ class PolicyEngine:
                         risk_level="high",
                         rule_id="rate_limit"
                     )
+
+        # 1.5. Open Policy Agent (OPA) Integration check
+        if settings.OPA_ENABLED and request.action_type == "tool_call":
+            opa_allowed = self.query_opa(request)
+            if opa_allowed is False:
+                return AgentVerdict(
+                    agent_name="PolicyGuard",
+                    verdict="DENY",
+                    confidence=1.0,
+                    reason="Denied by Open Policy Agent (OPA) policy engine",
+                    risk_level="critical",
+                    rule_id="opa_rego_policy"
+                )
+            elif opa_allowed is True:
+                return AgentVerdict(
+                    agent_name="PolicyGuard",
+                    verdict="ALLOW",
+                    confidence=1.0,
+                    reason="Approved by Open Policy Agent (OPA) policy engine",
+                    risk_level="low",
+                    rule_id="opa_rego_policy"
+                )
 
         # 2. Iterate and match rules
         for rule in self.rules:
@@ -222,24 +245,84 @@ class PolicyEngine:
         )
 
 
-    def _match_path_patterns(self, target_path: str, patterns: List[str]) -> bool:
-        p_str = Path(target_path).as_posix()
-        for pat in patterns:
-            pat_posix = Path(pat).as_posix()
+    def query_opa(self, request: ValidationRequest) -> Optional[bool]:
+        """
+        Queries the OPA REST API to evaluate the action.
+        Returns True if allowed, False if denied, or None if unreachable or error.
+        """
+        if not settings.OPA_ENABLED:
+            return None
             
-            if fnmatch.fnmatch(p_str, pat_posix):
-                return True
+        try:
+            # Construct standard OPA input payload
+            payload = {
+                "input": {
+                    "action_type": request.action_type,
+                    "action_detail": request.action_detail,
+                    "agent_id": request.agent_id,
+                    "context": request.context
+                }
+            }
+            
+            headers = {"Content-Type": "application/json"}
+            # Send synchronous POST request with 1.0 second timeout
+            with httpx.Client(timeout=1.0) as client:
+                resp = client.post(settings.OPA_URL, json=payload, headers=headers)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    # OPA Data API returns result wrapped in a "result" key.
+                    # Under agentshield.tool_access package, querying the endpoint directly
+                    # returns either {"result": {"allow": true}} or {"result": {"allow": false}}
+                    result = data.get("result", {})
+                    if isinstance(result, dict):
+                        return result.get("allow", False)
+                    elif isinstance(result, bool):
+                        return result
+                else:
+                    logger.warning("OPA server returned non-200 status", status_code=resp.status_code)
+        except Exception as e:
+            logger.error("Failed to query OPA server", error=str(e))
+            
+        return None
+
+    def _match_path_patterns(self, target_path: str, patterns: List[str]) -> bool:
+        base_dir = Path.cwd().resolve()
+        
+        # 1. Normalize target path to resolve relative segments
+        try:
+            p = Path(target_path).expanduser()
+            if not p.is_absolute():
+                p = base_dir / p
                 
-            if pat_posix.endswith("/**"):
-                prefix = pat_posix[:-3]
-                if p_str.startswith(prefix) or p_str == prefix[:-1]:
+            p_norm = os.path.normpath(p.as_posix())
+            p_resolved = p.resolve().as_posix()
+            candidates = {p_norm, p_resolved}
+        except Exception:
+            candidates = {Path(target_path).as_posix()}
+            
+        for pat in patterns:
+            try:
+                pat_p = Path(pat).expanduser()
+                if not pat_p.is_absolute() and not pat.startswith("**/"):
+                    pat_p = base_dir / pat_p
+                pat_posix = pat_p.as_posix()
+            except Exception:
+                pat_posix = Path(pat).as_posix()
+                
+            for cand in candidates:
+                if fnmatch.fnmatch(cand, pat_posix):
                     return True
                     
-            if "/**/" in pat_posix:
-                parts = pat_posix.split("/**/")
-                if len(parts) == 2:
-                    if fnmatch.fnmatch(p_str, f"*{parts[0]}/*{parts[1]}"):
+                if pat_posix.endswith("/**"):
+                    prefix = pat_posix[:-3]
+                    if cand.startswith(prefix) or cand == prefix[:-1]:
                         return True
+                        
+                if "/**/" in pat_posix:
+                    parts = pat_posix.split("/**/")
+                    if len(parts) == 2:
+                        if fnmatch.fnmatch(cand, f"*{parts[0]}/*{parts[1]}"):
+                            return True
         return False
 
     def _extract_domain(self, url: str) -> str:

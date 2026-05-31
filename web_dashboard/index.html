@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentShield — Guardian Command</title>
+  <meta name="description" content="Open-source guardian agent monitoring dashboard" />
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ═══ LOADING SCREEN ═══ -->
+  <div id="loadingScreen" class="loading-screen">
+    <div class="loading-content">
+      <div class="loading-shield">
+        <svg viewBox="0 0 64 64" class="shield-icon">
+          <path d="M32 4 L56 16 V36 C56 50 32 60 32 60 C32 60 8 50 8 36 V16 Z" 
+                fill="none" stroke="currentColor" stroke-width="2.5" />
+          <path d="M24 32 L30 38 L42 26" 
+                fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <h2 class="loading-title">AgentShield</h2>
+      <p class="loading-subtitle">Initializing Guardian Engine…</p>
+      <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ APP SHELL ═══ -->
+  <div id="app" class="app" style="opacity: 0;">
+
+    <!-- ─── SIDEBAR ─── -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <svg viewBox="0 0 64 64" class="brand-icon">
+          <path d="M32 4 L56 16 V36 C56 50 32 60 32 60 C32 60 8 50 8 36 V16 Z" 
+                fill="none" stroke="var(--accent)" stroke-width="2.5" />
+          <path d="M24 32 L30 38 L42 26" 
+                fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">AgentShield</span>
+          <span class="brand-version">v0.1.0</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-view="overview" onclick="switchView('overview')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-view="events" onclick="switchView('events')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+          <span>Live Events</span>
+          <span class="nav-badge" id="eventBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="threats" onclick="switchView('threats')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 9v4m0 4h.01M10.29 3.86l-8.5 14.14A2 2 0 003.5 21h17a2 2 0 001.71-2.99l-8.5-14.15a2 2 0 00-3.42 0z"/></svg>
+          <span>Threat Intel</span>
+        </button>
+        <button class="nav-item" data-view="policies" onclick="switchView('policies')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8m8 4H8m2-8H8"/></svg>
+          <span>Policies</span>
+        </button>
+        <button class="nav-item" data-view="system" onclick="switchView('system')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          <span>System</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="system-status" id="systemStatus">
+          <div class="status-dot pulse"></div>
+          <span>Guardian Active</span>
+        </div>
+        <div class="connection-info">
+          <span class="mono-text">localhost:8340</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ═══ MAIN CONTENT ═══ -->
+    <main class="main-content">
+
+      <!-- HEADER BAR -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" onclick="toggleSidebar()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+          </button>
+          <h1 class="page-title" id="pageTitle">Overview</h1>
+        </div>
+        <div class="topbar-right">
+          <div class="refresh-indicator" id="refreshIndicator">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="spin-icon"><path d="M21 12a9 9 0 11-6.22-8.56"/></svg>
+            <span id="lastRefresh">Just now</span>
+          </div>
+          <div class="topbar-divider"></div>
+          <div class="uptime-display">
+            <span class="uptime-label">UPTIME</span>
+            <span class="mono-text" id="uptimeValue">00:00:00</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- ═══ VIEW: OVERVIEW ═══ -->
+      <section class="view active" id="view-overview">
+        
+        <!-- STAT CARDS -->
+        <div class="stats-grid">
+          <div class="stat-card stat-total">
+            <div class="stat-header">
+              <span class="stat-label">Total Validations</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="stat-icon"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </div>
+            <div class="stat-value" id="statTotal">—</div>
+            <div class="stat-trend" id="statTotalTrend"></div>
+          </div>
+          <div class="stat-card stat-allowed">
+            <div class="stat-header">
+              <span class="stat-label">Allowed</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="stat-icon"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>
+            </div>
+            <div class="stat-value" id="statAllowed">—</div>
+            <div class="stat-bar"><div class="stat-bar-fill allow-fill" id="allowBar"></div></div>
+          </div>
+          <div class="stat-card stat-denied">
+            <div class="stat-header">
+              <span class="stat-label">Denied</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="stat-icon"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+            </div>
+            <div class="stat-value" id="statDenied">—</div>
+            <div class="stat-bar"><div class="stat-bar-fill deny-fill" id="denyBar"></div></div>
+          </div>
+          <div class="stat-card stat-escalated">
+            <div class="stat-header">
+              <span class="stat-label">Escalated</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="stat-icon"><path d="M12 9v4m0 4h.01M10.29 3.86l-8.5 14.14A2 2 0 003.5 21h17a2 2 0 001.71-2.99l-8.5-14.15a2 2 0 00-3.42 0z"/></svg>
+            </div>
+            <div class="stat-value" id="statEscalated">—</div>
+            <div class="stat-bar"><div class="stat-bar-fill escalate-fill" id="escalateBar"></div></div>
+          </div>
+          <div class="stat-card stat-latency">
+            <div class="stat-header">
+              <span class="stat-label">Avg Latency</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="stat-icon"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            </div>
+            <div class="stat-value"><span id="statLatency">—</span><span class="stat-unit">ms</span></div>
+          </div>
+          <div class="stat-card stat-detection">
+            <div class="stat-header">
+              <span class="stat-label">Detection Rate</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="stat-icon"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div class="stat-value"><span id="statDetection">—</span><span class="stat-unit">%</span></div>
+          </div>
+        </div>
+
+        <!-- CHARTS ROW -->
+        <div class="charts-grid">
+          <div class="chart-panel panel-wide">
+            <div class="panel-header">
+              <h3>Validation Timeline</h3>
+              <div class="panel-controls">
+                <button class="chip active" onclick="setTimeRange(24, this)">24h</button>
+                <button class="chip" onclick="setTimeRange(72, this)">3d</button>
+                <button class="chip" onclick="setTimeRange(168, this)">7d</button>
+              </div>
+            </div>
+            <div class="chart-container">
+              <canvas id="timelineChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-panel">
+            <div class="panel-header">
+              <h3>Verdict Distribution</h3>
+            </div>
+            <div class="chart-container chart-square">
+              <canvas id="verdictChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- RECENT EVENTS PREVIEW -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Recent Activity</h3>
+            <button class="text-button" onclick="switchView('events')">View all →</button>
+          </div>
+          <div class="events-table-wrapper">
+            <table class="events-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Agent</th>
+                  <th>Action</th>
+                  <th>Verdict</th>
+                  <th>Risk</th>
+                  <th>Latency</th>
+                  <th>Reason</th>
+                </tr>
+              </thead>
+              <tbody id="recentEventsBody">
+                <tr class="empty-row"><td colspan="7">Waiting for events…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ VIEW: LIVE EVENTS ═══ -->
+      <section class="view" id="view-events">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Audit Event Stream</h3>
+            <div class="panel-controls">
+              <div class="search-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                <input type="text" id="eventSearch" placeholder="Search events…" oninput="filterEvents()" />
+              </div>
+              <select id="verdictFilter" onchange="filterEvents()">
+                <option value="">All Verdicts</option>
+                <option value="ALLOW">ALLOW</option>
+                <option value="DENY">DENY</option>
+                <option value="ESCALATE">ESCALATE</option>
+              </select>
+              <select id="riskFilter" onchange="filterEvents()">
+                <option value="">All Risks</option>
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+          </div>
+          <div class="events-table-wrapper full-height">
+            <table class="events-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Agent ID</th>
+                  <th>Action Type</th>
+                  <th>Verdict</th>
+                  <th>Risk Level</th>
+                  <th>Latency</th>
+                  <th>Rule</th>
+                  <th>Attack Type</th>
+                  <th>Reason</th>
+                </tr>
+              </thead>
+              <tbody id="allEventsBody">
+                <tr class="empty-row"><td colspan="9">Loading events…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination" id="eventsPagination"></div>
+        </div>
+      </section>
+
+      <!-- ═══ VIEW: THREAT INTEL ═══ -->
+      <section class="view" id="view-threats">
+        <div class="charts-grid threats-layout">
+          <div class="chart-panel">
+            <div class="panel-header">
+              <h3>Threat Distribution</h3>
+              <span class="panel-subtitle">OWASP Agentic Top 10 Mapping</span>
+            </div>
+            <div class="chart-container chart-square">
+              <canvas id="threatRadarChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-panel">
+            <div class="panel-header">
+              <h3>Attack Types</h3>
+            </div>
+            <div class="chart-container chart-square">
+              <canvas id="threatBarChart"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <h3>OWASP Coverage Matrix</h3>
+          </div>
+          <div class="owasp-grid" id="owaspGrid">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ VIEW: POLICIES ═══ -->
+      <section class="view" id="view-policies">
+        <div class="panel policy-panel">
+          <div class="panel-header">
+            <h3>Policy Configuration</h3>
+            <div class="panel-controls">
+              <button class="btn btn-ghost" onclick="loadPolicies()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:16px;height:16px"><path d="M21 12a9 9 0 11-6.22-8.56"/></svg>
+                Reload
+              </button>
+              <button class="btn btn-primary" id="savePolicyBtn" onclick="savePolicies()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:16px;height:16px"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+                Save Changes
+              </button>
+            </div>
+          </div>
+          <div class="editor-wrapper">
+            <div class="editor-gutter" id="editorGutter"></div>
+            <textarea id="policyEditor" class="policy-editor" spellcheck="false" placeholder="Loading policies…"></textarea>
+          </div>
+          <div class="editor-status" id="editorStatus">
+            <span class="editor-status-dot"></span>
+            <span id="editorStatusText">Ready</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ VIEW: SYSTEM ═══ -->
+      <section class="view" id="view-system">
+        <div class="system-grid">
+          <div class="panel">
+            <div class="panel-header"><h3>Component Health</h3></div>
+            <div class="health-list" id="healthList">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h3>System Info</h3></div>
+            <div class="info-list" id="systemInfo">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+          <div class="panel panel-full">
+            <div class="panel-header"><h3>MCP Connection Config</h3></div>
+            <div class="config-block">
+              <div class="config-label">Antigravity CLI — drop into <code>~/.gemini/antigravity-cli/mcp_config.json</code></div>
+              <pre class="code-block" id="mcpConfigAntigravity">{
+  "mcpServers": {
+    "agentshield": {
+      "serverUrl": "http://localhost:8340/mcp/sse"
+    }
+  }
+}</pre>
+              <div class="config-label" style="margin-top:1.5rem">Claude Code — add to MCP settings</div>
+              <pre class="code-block" id="mcpConfigClaude">{
+  "mcpServers": {
+    "agentshield": {
+      "command": "uvicorn",
+      "args": ["agentshield.main:app", "--port", "8340"]
+    }
+  }
+}</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

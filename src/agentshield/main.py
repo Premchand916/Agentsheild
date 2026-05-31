@@ -1,10 +1,16 @@
 import sys
 import logging
+import json
+import yaml
+from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Body, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 import structlog
 from agentshield.config import settings
 from agentshield.mcp.server import router as mcp_router
+from agentshield.api.dashboard_routes import dashboard_router
 
 def configure_logging(log_level: str):
     """
@@ -56,8 +62,32 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# Enable CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:8340",
+        "http://127.0.0.1:8340",
+        "http://localhost:3000",
+        "null",
+    ],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+
 # Register endpoints
 app.include_router(mcp_router)
+app.include_router(dashboard_router, prefix="/api")
+
+# Serve static dashboard files
+dashboard_dir = Path(__file__).parent.parent.parent / "web_dashboard"
+if dashboard_dir.exists():
+    app.mount(
+        "/dashboard",
+        StaticFiles(directory=str(dashboard_dir), html=True),
+        name="dashboard",
+    )
 
 @app.get("/health")
 async def health_check():
